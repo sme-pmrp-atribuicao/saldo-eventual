@@ -1,0 +1,117 @@
+var SPREADSHEET_ID = '1DKwLjTMVRk2Z9yLEHliRRdIgyXew92BQCc0XBCRJR3Y';
+
+var ABA_PEB_II = 'SALDO-PEB II';
+var ABA_PEB_III = 'SALDO-PEB III';
+
+var CARGOS_DISPONIVEIS = [
+  'PEB II',
+  'ARTE',
+  'CIÊNCIAS',
+  'EDUCAÇÃO FÍSICA',
+  'GEOGRAFIA',
+  'HISTÓRIA',
+  'LÍNGUA INGLESA',
+  'LÍNGUA PORTUGUESA',
+  'MATEMÁTICA'
+];
+
+function doGet(e) {
+  try {
+    var params = (e && e.parameter) || {};
+    var acao = params.acao ? String(params.acao).trim().toLowerCase() : '';
+
+    if (acao === 'cargos') {
+      return responderJson({
+        ok: true,
+        cargos: CARGOS_DISPONIVEIS
+      });
+    }
+
+    var cargo = params.cargo ? String(params.cargo).trim() : '';
+    if (!cargo || CARGOS_DISPONIVEIS.indexOf(cargo) === -1) {
+      return responderJson({ ok: false, erro: 'Cargo inválido ou não informado.' });
+    }
+
+    var isPeb2 = (cargo === 'PEB II');
+    var nomeAba = isPeb2 ? ABA_PEB_II : ABA_PEB_III;
+
+    var ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+    var aba = ss.getSheetByName(nomeAba);
+
+    if (!aba) {
+      return responderJson({ ok: false, erro: 'Aba não encontrada: ' + nomeAba });
+    }
+
+    var ultimaLinha = aba.getLastRow();
+    if (ultimaLinha < 9) {
+      return responderJson({ ok: true, cargo: cargo, registros: [] });
+    }
+
+    // Lê da linha 9 até a última linha, colunas A (1) até G (7)
+    var valores = aba.getRange(9, 1, ultimaLinha - 8, 7).getValues();
+    var cargoNormalizado = normalizarTexto(cargo);
+    var registros = [];
+
+    for (var i = 0; i < valores.length; i++) {
+      var row = valores[i];
+      var escola = String(row[1] || '').trim();       // Coluna B
+      var ano = String(row[2] || '').trim();          // Coluna C
+      var turma = String(row[3] || '').trim();        // Coluna D
+      var periodo = String(row[4] || '').trim();      // Coluna E
+      var disciplina = String(row[5] || '').trim();   // Coluna F
+      var aulasRaw = String(row[6] || '').trim();     // Coluna G
+
+      if (!escola && !aulasRaw) continue;
+
+      // Em SALDO-PEB III, filtra pela disciplina correspondente ao cargo selecionado
+      if (!isPeb2 && normalizarTexto(disciplina) !== cargoNormalizado) {
+        continue;
+      }
+
+      var atribuido = interpretarColunaA(row[0]);
+      var numConvertido = Number(aulasRaw.replace(',', '.'));
+      var aulasValor = aulasRaw === '' ? 0 : (isNaN(numConvertido) ? aulasRaw : numConvertido);
+
+      registros.push({
+        atribuido: atribuido,
+        escola: escola,
+        ano: ano,
+        turma: turma,
+        periodo: periodo,
+        disciplina: disciplina,
+        aulas: aulasValor
+      });
+    }
+
+    return responderJson({
+      ok: true,
+      cargo: cargo,
+      registros: registros
+    });
+  } catch (err) {
+    return responderJson({
+      ok: false,
+      erro: err && err.message ? err.message : String(err)
+    });
+  }
+}
+
+function normalizarTexto(texto) {
+  return String(texto || '')
+    .trim()
+    .toUpperCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+}
+
+function interpretarColunaA(valor) {
+  if (typeof valor === 'boolean') return valor;
+  var v = String(valor || '').trim().toUpperCase();
+  return v === 'TRUE' || v === 'VERDADEIRO' || v === '1' || v === 'SIM' || v === 'X';
+}
+
+function responderJson(obj) {
+  return ContentService
+    .createTextOutput(JSON.stringify(obj))
+    .setMimeType(ContentService.MimeType.JSON);
+}
