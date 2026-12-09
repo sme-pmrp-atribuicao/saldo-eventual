@@ -507,7 +507,8 @@
               '<div><div class="dado-label">Ano / Turma</div><div class="dado-valor">' + escaparHtml(item.ano || '-') + (item.turma ? ' • ' + escaparHtml(item.turma) : '') + '</div></div>' +
               '<div><div class="dado-label">Período</div><div class="dado-valor">' + escaparHtml(item.periodo || '-') + '</div></div>' +
               discHtml +
-              '<div class="col-2"><div class="dado-label">Aulas</div><div class="dado-aulas">' + escaparHtml(item.aulas) + '</div></div>' +
+              '<div><div class="dado-label">Situação</div><div class="dado-valor">' + escaparHtml(item.situacao || '-') + '</div></div>' +
+              '<div><div class="dado-label">Aulas</div><div class="dado-aulas">' + escaparHtml(item.aulas) + '</div></div>' +
             '</div>' +
           '</div>';
       }
